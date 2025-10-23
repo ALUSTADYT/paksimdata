@@ -1,6 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
+<!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>E3-HACKER - Sim Info Tool</title>
@@ -519,7 +517,7 @@
         </div>
         
         <footer>
-            <p>E3-HACKER SIM DATA BASE &copy; 2023 | ALL RIGHTS RESERVED</p>
+            <p>E3-HACKER SIM DATA BASE © 2023 | ALL RIGHTS RESERVED</p>
             <p>SECURE INFORMATION RETRIEVAL SYSTEM</p>
         </footer>
     </div>
@@ -629,4 +627,166 @@
                         <i class="fas fa-spinner"></i> SCANNING DATABASE... PLEASE WAIT
                     </div>
                 `;
-             
+                
+                // Use the same API for both phone and CNIC search
+                searchByNumber(searchValue, searchType);
+            }
+            
+            function searchByNumber(searchValue, type) {
+                // Same API for both phone and CNIC
+                const apiUrl = `https://fam-official.serv00.net/api/database.php?number=${searchValue}`;
+                
+                fetch(apiUrl)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('NETWORK RESPONSE ERROR');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        console.log('API Response:', data);
+                        handleApiResponse(data, type, searchValue);
+                    })
+                    .catch(error => {
+                        console.error('Error fetching data:', error);
+                        // Try with proxy if direct fetch fails
+                        tryProxyFetch(searchValue, type);
+                    });
+            }
+            
+            function tryProxyFetch(searchValue, type) {
+                const proxyUrl = 'https://api.allorigins.win/raw?url=';
+                const apiUrl = `https://fam-official.serv00.net/api/database.php?number=${searchValue}`;
+                
+                const url = proxyUrl + encodeURIComponent(apiUrl);
+                
+                fetch(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('PROXY RESPONSE ERROR');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        console.log('Proxy API Response:', data);
+                        handleApiResponse(data, type, searchValue);
+                    })
+                    .catch(error => {
+                        console.error('Proxy fetch failed:', error);
+                        showError('DATABASE CONNECTION FAILED. TRY AGAIN.');
+                    });
+            }
+            
+            function handleApiResponse(data, type, searchValue) {
+                // Check if API returned success and has data
+                if (data && data.success && data.data && data.data.length > 0) {
+                    if (type === 'cnic') {
+                        // For CNIC search, show all numbers associated with this CNIC
+                        displayMultipleResults(data.data, searchValue);
+                    } else {
+                        // For phone search, show single result
+                        displaySingleResult(data.data[0]);
+                    }
+                } else {
+                    showNoData();
+                }
+            }
+            
+            function displaySingleResult(userData) {
+                // Extract data from the nested response structure
+                const name = userData.name || "DATA NOT AVAILABLE";
+                const number = userData.number || "DATA NOT AVAILABLE";
+                const cnic = userData.cnic || "DATA NOT AVAILABLE";
+                const address = userData.address || "DATA NOT AVAILABLE";
+                
+                resultContainer.innerHTML = `
+                    <div class="result-row">
+                        <div class="result-label">NAME:</div>
+                        <div class="result-value">${name}</div>
+                    </div>
+                    <div class="result-row">
+                        <div class="result-label">NUMBER:</div>
+                        <div class="result-value">${number}</div>
+                    </div>
+                    <div class="result-row">
+                        <div class="result-label">CNIC:</div>
+                        <div class="result-value">${cnic}</div>
+                    </div>
+                    <div class="result-row">
+                        <div class="result-label">ADDRESS:</div>
+                        <div class="result-value">${address}</div>
+                    </div>
+                    <div class="credit">CREDIT: MR. ARSLAN</div>
+                `;
+            }
+            
+            function displayMultipleResults(userDataArray, cnicNumber) {
+                // Show all numbers associated with this CNIC
+                const numbersCount = userDataArray.length;
+                
+                let resultsHTML = `
+                    <div class="numbers-count">
+                        <i class="fas fa-mobile-alt"></i> TOTAL ${numbersCount} NUMBER(S) FOUND FOR CNIC: ${cnicNumber}
+                    </div>
+                `;
+                
+                userDataArray.forEach((userData, index) => {
+                    const name = userData.name || "DATA NOT AVAILABLE";
+                    const number = userData.number || "DATA NOT AVAILABLE";
+                    const cnic = userData.cnic || "DATA NOT AVAILABLE";
+                    const address = userData.address || "DATA NOT AVAILABLE";
+                    
+                    resultsHTML += `
+                        <div class="number-item">
+                            <div class="number-header">NUMBER ${index + 1}: ${number}</div>
+                            <div class="result-row">
+                                <div class="result-label">NAME:</div>
+                                <div class="result-value">${name}</div>
+                            </div>
+                            <div class="result-row">
+                                <div class="result-label">CNIC:</div>
+                                <div class="result-value">${cnic}</div>
+                            </div>
+                            <div class="result-row">
+                                <div class="result-label">ADDRESS:</div>
+                                <div class="result-value">${address}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                resultsHTML += `<div class="credit">CREDIT: MR. ARSLAN</div>`;
+                
+                resultContainer.innerHTML = resultsHTML;
+            }
+            
+            function showValidationError(title, message, example) {
+                resultContainer.innerHTML = `
+                    <div class="validation-error">
+                        <i class="fas fa-exclamation-triangle"></i><br>
+                        <strong>${title}</strong><br>
+                        ${message}<br>
+                        <div class="example-number">EXAMPLE: ${example}</div>
+                    </div>
+                `;
+            }
+            
+            function showNoData() {
+                resultContainer.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-exclamation-circle"></i><br>
+                        DATA NOT FOUND IN DATABASE
+                    </div>
+                `;
+            }
+            
+            function showError(message) {
+                resultContainer.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-exclamation-triangle"></i><br>
+                        ${message}
+                    </div>
+                `;
+            }
+        });
+    </script></body></html>
